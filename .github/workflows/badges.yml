@@ -1,0 +1,56 @@
+name: badges
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [run.txt]
+
+permissions:
+  contents: read
+
+jobs:
+  badges:
+    runs-on: ubuntu-latest
+    if: ${{ github.actor != 'github-actions[bot]' }}
+    env:
+      GH_TOKEN: ${{ secrets.BADGE_PAT }}
+    steps:
+      - name: Check secret
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "BADGE_PAT secret eksik"; exit 1; fi
+
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.BADGE_PAT }}
+          fetch-depth: 0
+
+      - name: Git kimligi
+        run: |
+          git config user.name "alprcrk"
+          git config user.email "alprcrk@hotmail.com"
+
+      - name: Eski test branch'ini temizle
+        run: git push origin --delete test-push || true
+
+      - name: Quickdraw (issue ac ve hemen kapat)
+        run: |
+          url=$(gh issue create --title "Quickdraw" --body "Hemen kapatilacak deneme issue'su.")
+          gh issue close "$url" --comment "Tamamlandi."
+
+      - name: Pull Shark (16 PR ac ve merge et)
+        run: |
+          stamp=$(date +%Y%m%d%H%M%S)
+          for i in $(seq -w 1 16); do
+            git fetch -q origin main
+            git checkout -q -B "note-$stamp-$i" origin/main
+            mkdir -p notes
+            printf "# Not %s\n\nbadge-lab deneme notu %s (%s).\n" "$i" "$i" "$stamp" > "notes/note-$stamp-$i.md"
+            git add notes
+            git commit -q -m "Not $i ekle"
+            git push -q origin "note-$stamp-$i"
+            pr=$(gh pr create --base main --head "note-$stamp-$i" --title "Not $i ekle" --body "badge-lab notu $i.")
+            sleep 3
+            gh pr merge "$pr" --merge --delete-branch
+            sleep 2
+          done
